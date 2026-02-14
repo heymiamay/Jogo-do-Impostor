@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Jogo do Impostor 🔪</title>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Fredoka+One&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0f0f1a;
+      --purple: #7c3aed;
+      --pink: #ec4899;
+      --cyan: #06b6d4;
+      --green: #10b981;
+      --red: #ef4444;
+      --text: #f0f0ff;
+      --muted: #a0a0c0;
+      --border: rgba(124,58,237,0.3);
+      --glow: 0 0 30px rgba(124,58,237,0.35);
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      font-family: 'Quicksand', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse at 20% 20%, rgba(124,58,237,0.15) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 80%, rgba(236,72,153,0.12) 0%, transparent 60%);
+      overflow-x: hidden;
+    }
+
+    .particles { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+    .particle {
+      position:absolute; border-radius:50%;
+      animation: float linear infinite;
+    }
+    @keyframes float {
+      0%   { transform:translateY(100vh) rotate(0deg); opacity:0; }
+      10%  { opacity:1; }
+      90%  { opacity:1; }
+      100% { transform:translateY(-10px) rotate(720deg); opacity:0; }
+    }
+
+    .container {
+      position:relative; z-index:1;
+      max-width:680px; margin:0 auto;
+      padding:24px 16px 60px;
+    }
+
+    /* HEADER */
+    .header {
+      text-align:center; padding:40px 0 28px;
+      animation: fadeDown 0.8s ease both;
+    }
+    .header .emoji-big {
+      font-size:72px; display:block; margin-bottom:12px;
+      filter:drop-shadow(0 0 20px rgba(236,72,153,0.8));
+      animation:pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+    .header h1 {
+      font-family:'Fredoka One',cursive;
+      font-size:clamp(2rem,6vw,3.2rem);
+      background:linear-gradient(135deg,#c084fc,#f472b6,#38bdf8);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+      filter:drop-shadow(0 2px 8px rgba(124,58,237,0.5));
+      margin-bottom:8px;
+    }
+    .header p { color:var(--muted); font-size:0.95rem; font-weight:500; }
+
+    /* SCREENS */
+    .screen { display:none; animation:fadeUp 0.5s ease both; }
+    .screen.active { display:block; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes fadeDown { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:translateY(0)} }
+
+    /* CARD */
+    .card {
+      background: linear-gradient(135deg, rgba(26,26,46,0.97), rgba(22,33,62,0.97));
+      border:1px solid var(--border);
+      border-radius:24px;
+      padding:28px 24px;
+      margin-bottom:20px;
+      box-shadow:var(--glow), 0 4px 24px rgba(0,0,0,0.4);
+    }
+    .card h2 {
+      font-family:'Fredoka One',cursive; font-size:1.5rem;
+      color:#c084fc; margin-bottom:16px;
+      display:flex; align-items:center; gap:10px;
+    }
+
+    /* INPUT */
+    .input-group { margin-bottom:16px; }
+    .input-group label {
+      display:block; font-size:0.82rem; color:var(--muted);
+      margin-bottom:6px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase;
+    }
+    input[type="text"] {
+      width:100%;
+      background:rgba(255,255,255,0.05);
+      border:1.5px solid rgba(124,58,237,0.3);
+      border-radius:14px; padding:12px 16px;
+      color:var(--text); font-family:'Quicksand',sans-serif;
+      font-size:1rem; font-weight:600;
+      transition:all 0.3s; outline:none;
+    }
+    input[type="text"]:focus {
+      border-color:#7c3aed;
+      box-shadow:0 0 0 3px rgba(124,58,237,0.2);
+      background:rgba(124,58,237,0.08);
+    }
+
+    /* SELECT */
+    .select-wrapper { position:relative; }
+    .select-wrapper::after {
+      content:'▾'; position:absolute; right:16px; top:50%;
+      transform:translateY(-50%); color:#c084fc; font-size:1.1rem; pointer-events:none;
+    }
+    select {
+      width:100%;
+      background:rgba(255,255,255,0.05);
+      border:1.5px solid rgba(124,58,237,0.3);
+      border-radius:14px; padding:13px 40px 13px 16px;
+      color:var(--text); font-family:'Quicksand',sans-serif;
+      font-size:1rem; font-weight:700;
+      transition:all 0.3s; outline:none; cursor:pointer;
+      appearance:none; -webkit-appearance:none;
+    }
+    select:focus { border-color:#7c3aed; box-shadow:0 0 0 3px rgba(124,58,237,0.2); }
+    select option { background:#1a1a2e; color:var(--text); font-weight:600; }
+
+    /* PLAYERS LIST */
+    .players-list { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
+    .player-item {
+      display:flex; align-items:center; justify-content:space-between;
+      background:rgba(124,58,237,0.1); border:1px solid rgba(124,58,237,0.2);
+      border-radius:12px; padding:10px 14px;
+      animation:fadeUp 0.3s ease both;
+    }
+    .player-left { display:flex; align-items:center; }
+    .avatar {
+      width:32px; height:32px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:0.8rem; font-weight:700; margin-right:10px; flex-shrink:0;
+    }
+    .player-name { font-weight:600; font-size:0.95rem; }
+    .remove-btn {
+      background:none; border:none; cursor:pointer;
+      color:var(--muted); font-size:1.1rem; padding:4px 8px;
+      border-radius:8px; transition:all 0.2s;
+    }
+    .remove-btn:hover { color:#ef4444; background:rgba(239,68,68,0.1); }
+
+    /* INFO BOX */
+    .info-box {
+      background:rgba(6,182,212,0.08); border:1px solid rgba(6,182,212,0.25);
+      border-radius:14px; padding:14px 16px; margin-bottom:16px;
+      font-size:0.9rem; color:#67e8f9; line-height:1.6;
+    }
+    .info-box strong { color:#38bdf8; }
+
+    /* ADD ROW */
+    .add-row { display:flex; gap:8px; }
+    .add-row input { flex:1; }
+
+    /* BUTTONS */
+    .btn {
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      padding:14px 28px; border:none; border-radius:16px; cursor:pointer;
+      font-family:'Quicksand',sans-serif; font-size:1rem; font-weight:700;
+      letter-spacing:0.03em; transition:all 0.25s; width:100%;
+    }
+    .btn:active { transform:scale(0.97); }
+
+    .btn-primary {
+      background:linear-gradient(135deg,#7c3aed,#6d28d9); color:white;
+      box-shadow:0 4px 20px rgba(124,58,237,0.5);
+    }
+    .btn-primary:hover { box-shadow:0 6px 28px rgba(124,58,237,0.7); transform:translateY(-2px); }
+
+    .btn-pink {
+      background:linear-gradient(135deg,#ec4899,#db2777); color:white;
+      box-shadow:0 4px 20px rgba(236,72,153,0.4);
+    }
+    .btn-pink:hover { box-shadow:0 6px 28px rgba(236,72,153,0.6); transform:translateY(-2px); }
+
+    .btn-outline {
+      background:transparent; border:2px solid rgba(124,58,237,0.5); color:#c084fc;
+    }
+    .btn-outline:hover { border-color:#7c3aed; background:rgba(124,58,237,0.1); }
+
+    .btn-sm { padding:8px 16px; font-size:0.85rem; border-radius:10px; width:auto; }
+
+    /* COVER */
+    .cover { text-align:center; padding:36px 24px; }
+    .cover .big { font-size:5rem; display:block; margin:16px 0; }
+    .cover h2 { font-family:'Fredoka One',cursive; font-size:2rem; color:#f472b6; margin-bottom:8px; }
+    .cover p { color:var(--muted); font-size:0.95rem; }
+    .cover-count { color:var(--muted); font-size:0.9rem; margin-top:10px; }
+
+    /* REVEAL */
+    .reveal-card { text-align:center; padding:36px 24px; }
+    .role-badge {
+      display:inline-block; padding:8px 24px; border-radius:50px;
+      font-family:'Fredoka One',cursive; font-size:1.1rem;
+      margin-bottom:20px; letter-spacing:0.05em;
+    }
+    .role-badge.crew { background:rgba(16,185,129,0.15); border:2px solid #10b981; color:#10b981; }
+    .role-badge.impostor { background:rgba(239,68,68,0.15); border:2px solid #ef4444; color:#ef4444; }
+    .role-icon { font-size:80px; display:block; margin:16px 0; }
+    .role-name { font-family:'Fredoka One',cursive; font-size:2.2rem; margin-bottom:16px; }
+    .role-name.crew { color:#10b981; }
+    .role-name.impostor { color:#ef4444; animation:shake 0.4s ease; }
+    @keyframes shake {
+      0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-4px)} 40%,80%{transform:translateX(4px)}
+    }
+    .word-reveal {
+      font-size:1.6rem; font-weight:700; padding:16px 24px;
+      background:rgba(124,58,237,0.15); border:2px solid rgba(124,58,237,0.4);
+      border-radius:16px; margin:12px 0; color:#c084fc;
+    }
+    .word-hidden {
+      font-size:1rem; color:var(--muted); padding:16px 24px;
+      background:rgba(239,68,68,0.08); border:2px dashed rgba(239,68,68,0.3);
+      border-radius:16px; margin:12px 0;
+    }
+    .reveal-player { font-size:1.4rem; font-weight:700; color:#f472b6; margin-bottom:4px; }
+
+    /* GAME SCREEN */
+    .game-players { display:flex; flex-direction:column; gap:8px; margin:16px 0; }
+    .game-player-item {
+      display:flex; align-items:center;
+      background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);
+      border-radius:12px; padding:10px 14px;
+    }
+    .num-badge {
+      display:inline-flex; align-items:center; justify-content:center;
+      width:28px; height:28px; border-radius:50%;
+      background:linear-gradient(135deg,#7c3aed,#ec4899);
+      font-size:0.8rem; font-weight:700; flex-shrink:0; margin-right:12px;
+    }
+
+    /* RESULT */
+    .result-card { text-align:center; padding:32px 24px; }
+    .result-icon { font-size:80px; margin-bottom:16px; display:block; }
+    .result-title { font-family:'Fredoka One',cursive; font-size:2rem; color:#c084fc; margin-bottom:20px; }
+    .result-list { text-align:left; margin:0 0 8px; }
+    .result-item {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:12px 16px; border-radius:12px; margin-bottom:8px; font-weight:600;
+    }
+    .result-item.impostor-item { background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#ef4444; }
+    .result-item.crew-item { background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.2); color:#6ee7b7; }
+
+    /* CONFETTI */
+    .confetti-piece {
+      position:fixed; border-radius:2px;
+      animation:confettifall 2.5s ease forwards;
+      pointer-events:none; z-index:999;
+    }
+    @keyframes confettifall {
+      0%   { transform:translateY(-20px) rotate(0deg); opacity:1; }
+      100% { transform:translateY(100vh) rotate(720deg); opacity:0; }
+    }
+
+    @media(max-width:480px) {
+      .card { padding:20px 16px; }
+      .header .emoji-big { font-size:56px; }
+      .btn { padding:12px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<div class="container">
+
+  <div class="header">
+    <span class="emoji-big">🔪</span>
+    <h1>Jogo do Impostor</h1>
+    <p>Descubra quem está mentindo entre vocês...</p>
+  </div>
+
+  <!-- ====== CONFIGURAÇÃO ====== -->
+  <div class="screen active" id="screen-setup">
+
+    <div class="card">
+      <h2>👥 Jogadores</h2>
+      <div class="input-group">
+        <label>Adicionar jogador</label>
+        <div class="add-row">
+          <input type="text" id="player-input" placeholder="Nome do jogador..." maxlength="20"/>
+          <button class="btn btn-primary btn-sm" onclick="addPlayer()">+ Adicionar</button>
+        </div>
+      </div>
+      <div class="players-list" id="players-list"></div>
+      <div class="info-box" id="player-info">
+        Adicione pelo menos <strong>3 jogadores</strong> para começar.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>😈 Impostores</h2>
+      <div class="input-group">
+        <label>Quantos impostores nesta rodada?</label>
+        <div class="select-wrapper">
+          <select id="imp-count">
+            <option value="1">😈 1 Impostor</option>
+            <option value="2">😈😈 2 Impostores</option>
+            <option value="3">😈😈😈 3 Impostores</option>
+            <option value="4">😈😈😈😈 4 Impostores</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="startGame()" style="font-size:1.1rem;padding:16px;">
+      🚀 Iniciar Jogo
+    </button>
+
+  </div>
+
+  <!-- ====== REVELAR PAPÉIS ====== -->
+  <div class="screen" id="screen-reveal">
+    <div class="card">
+
+      <div class="cover" id="cover-view">
+        <span class="big">🙈</span>
+        <h2 id="cover-name">Jogador</h2>
+        <p>Vire o celular para você e toque em revelar</p>
+        <div class="cover-count" id="cover-count"></div>
+        <div style="margin-top:24px;">
+          <button class="btn btn-pink" onclick="flipReveal()">👁️ Revelar meu papel</button>
+        </div>
+      </div>
+
+      <div class="reveal-card" id="role-view" style="display:none;">
+        <div class="reveal-player" id="reveal-player-name"></div>
+        <div class="role-badge" id="reveal-badge"></div>
+        <span class="role-icon" id="reveal-icon"></span>
+        <div class="role-name" id="reveal-role-name"></div>
+        <div id="reveal-word-area"></div>
+        <div style="margin-top:28px;">
+          <button class="btn btn-outline" onclick="nextPlayer()">✅ Entendi! Próximo</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ====== JOGO EM ANDAMENTO ====== -->
+  <div class="screen" id="screen-playing">
+    <div class="card">
+      <h2>🎮 Jogo em Andamento</h2>
+
+      <div class="info-box">
+        <strong>Como jogar:</strong> Cada jogador dá <strong>uma pista</strong> sobre a palavra sem entregá-la diretamente. O impostor não sabe a palavra e tenta se camuflar!
+      </div>
+
+      <div>
+        <div style="color:var(--muted);font-size:0.85rem;margin-bottom:12px;">Jogadores desta rodada:</div>
+        <div class="game-players" id="game-players-list"></div>
+      </div>
+
+      <div style="margin-top:24px;">
+        <button class="btn btn-pink" onclick="showResults()">🗳️ Hora de Votar!</button>
+        <div style="margin-top:12px;">
+          <button class="btn btn-outline" onclick="goSetup()">🔄 Nova Partida</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== RESULTADO ====== -->
+  <div class="screen" id="screen-result">
+    <div class="card">
+      <div class="result-card">
+        <span class="result-icon">🎭</span>
+        <div class="result-title">Quem era o Impostor?</div>
+        <div class="result-list" id="result-list"></div>
+        <div style="margin-top:28px;">
+          <button class="btn btn-primary" onclick="playAgain()">🔁 Jogar de Novo</button>
+          <div style="margin-top:12px;">
+            <button class="btn btn-outline" onclick="goSetup()">⚙️ Novas Configurações</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ====== PALAVRAS (só português, sem inglês) ======
+const PALAVRAS = [
+  // Lugares
+  'Praia','Montanha','Shopping','Aeroporto','Hospital','Cinema','Academia',
+  'Igreja','Museu','Parque','Restaurante','Escola','Biblioteca','Supermercado',
+  'Delegacia','Farmácia','Banco','Estádio','Teatro','Zoológico','Circo',
+  'Cassino','Cartório','Posto de Gasolina','Feira Livre','Pizzaria','Barbearia',
+  'Padaria','Metrô','Rodoviária',
+  // Comidas
+  'Pizza','Hambúrguer','Lasanha','Tapioca','Açaí','Churrasco',
+  'Sorvete','Pastel','Brigadeiro','Coxinha','Pão de Queijo','Feijoada',
+  'Pudim','Pipoca','Mortadela','Ovo Frito','Macarrão','Paçoca','Cocada',
+  'Bolo de Chocolate','Queijo','Salada','Miojo','Frango Assado',
+  // Animais
+  'Cachorro','Gato','Pinguim','Tubarão','Leão','Urso','Coelho',
+  'Cobra','Cavalo','Elefante','Macaco','Pato','Peixe','Tigre',
+  'Papagaio','Tartaruga','Jacaré','Hamster','Baleia','Polvo',
+  'Águia','Formiga','Aranha','Lobo','Raposa',
+  // Esportes
+  'Futebol','Basquete','Vôlei','Natação','Tênis','Boxe',
+  'Ciclismo','Surfe','Judô','Skate','Handebol','Ginástica',
+  'Corrida','Xadrez','Boliche','Golfe','Esgrima','Escalada',
+  // Profissões
+  'Médico','Professor','Bombeiro','Policial','Advogado','Engenheiro',
+  'Cozinheiro','Astronauta','Piloto','Dentista','Veterinário','Ator',
+  'Cantor','Motorista','Carpinteiro','Padeiro','Jornalista','Arquiteto',
+  // Objetos
+  'Guarda-chuva','Mochila','Travesseiro','Espelho','Chave','Tesoura',
+  'Bicicleta','Geladeira','Fogão','Televisão','Sapato','Óculos',
+  'Relógio','Cadeira','Sofá','Vassoura','Martelo','Caneta',
+  // Natureza
+  'Arco-íris','Tornado','Vulcão','Cachoeira','Floresta','Deserto',
+  'Geleira','Terremoto','Tsunami','Cometa','Tempestade','Neblina',
+  // Entretenimento
+  'Titanic','Vingadores','Frozen','Rei Leão','Coringa','Shrek',
+  'Divertida Mente','Pantera Negra','Exterminador do Futuro',
+  'Show de Mágica','Circo','Parque de Diversões',
+];
+
+// ====== ESTADO ======
+let players = [];
+let currentGame = {};
+
+const AVATAR_COLORS = [
+  ['#7c3aed','#ec4899'],['#06b6d4','#7c3aed'],['#10b981','#06b6d4'],
+  ['#f59e0b','#ef4444'],['#ec4899','#f59e0b'],['#8b5cf6','#14b8a6'],
+];
+
+// ====== INIT ======
+(function init() {
+  createParticles();
+  document.getElementById('player-input').addEventListener('keypress', e => {
+    if(e.key === 'Enter') addPlayer();
+  });
+  renderPlayers();
+  updateInfo();
+})();
+
+function createParticles() {
+  const container = document.getElementById('particles');
+  const colors = ['rgba(124,58,237,0.6)','rgba(236,72,153,0.5)','rgba(6,182,212,0.4)','rgba(245,158,11,0.3)'];
+  for(let i = 0; i < 15; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.cssText = `
+      left:${Math.random()*100}%;
+      animation-duration:${6+Math.random()*8}s;
+      animation-delay:${Math.random()*8}s;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      width:${2+Math.random()*4}px;
+      height:${2+Math.random()*4}px;
+    `;
+    container.appendChild(p);
+  }
+}
+
+// ====== JOGADORES ======
+function addPlayer() {
+  const input = document.getElementById('player-input');
+  const name = input.value.trim();
+  if(!name) return;
+  if(players.find(p => p.toLowerCase() === name.toLowerCase())) { input.select(); return; }
+  if(players.length >= 12) return;
+  players.push(name);
+  input.value = '';
+  input.focus();
+  renderPlayers();
+  updateInfo();
+}
+
+function removePlayer(i) {
+  players.splice(i, 1);
+  renderPlayers();
+  updateInfo();
+}
+
+function renderPlayers() {
+  const el = document.getElementById('players-list');
+  if(players.length === 0) {
+    el.innerHTML = '<div style="color:var(--muted);text-align:center;padding:16px;font-size:0.9rem;">Nenhum jogador ainda</div>';
+    return;
+  }
+  el.innerHTML = players.map((p, i) => {
+    const [c1, c2] = AVATAR_COLORS[i % AVATAR_COLORS.length];
+    return `
+      <div class="player-item">
+        <div class="player-left">
+          <div class="avatar" style="background:linear-gradient(135deg,${c1},${c2})">${p[0].toUpperCase()}</div>
+          <span class="player-name">${p}</span>
+        </div>
+        <button class="remove-btn" onclick="removePlayer(${i})">✕</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function updateInfo() {
+  const el = document.getElementById('player-info');
+  const n = players.length;
+  if(n < 3) {
+    el.innerHTML = `Adicione pelo menos <strong>${3-n} jogador${3-n>1?'es':''}</strong> para começar.`;
+    el.style.color = '#67e8f9';
+  } else {
+    el.innerHTML = `✅ <strong>${n} jogadores</strong> prontos para jogar!`;
+    el.style.color = '#6ee7b7';
+  }
+}
+
+// ====== INICIAR JOGO ======
+function startGame() {
+  if(players.length < 3) { alert('Adicione pelo menos 3 jogadores! 😅'); return; }
+
+  const impostorCount = parseInt(document.getElementById('imp-count').value);
+  const maxImpostors = Math.floor(players.length / 2);
+  const actualImpostors = Math.min(impostorCount, maxImpostors);
+
+  const word = PALAVRAS[Math.floor(Math.random() * PALAVRAS.length)];
+
+  const shuffled = [...players].sort(() => Math.random() - 0.5);
+  const roles = {};
+  shuffled.forEach((p, i) => { roles[p] = i < actualImpostors ? 'impostor' : 'crew'; });
+
+  currentGame = { word, roles, playerOrder:[...players], currentIndex:0, impostorCount:actualImpostors };
+
+  showCover();
+  showScreen('screen-reveal');
+}
+
+// ====== REVELAÇÃO ======
+function showCover() {
+  const { playerOrder, currentIndex } = currentGame;
+  document.getElementById('cover-view').style.display = 'block';
+  document.getElementById('role-view').style.display = 'none';
+  document.getElementById('cover-name').textContent = playerOrder[currentIndex];
+  document.getElementById('cover-count').textContent =
+    `Jogador ${currentIndex+1} de ${playerOrder.length}`;
+}
+
+function flipReveal() {
+  document.getElementById('cover-view').style.display = 'none';
+  document.getElementById('role-view').style.display = 'block';
+
+  const { playerOrder, currentIndex, roles, word } = currentGame;
+  const player = playerOrder[currentIndex];
+  const isImpostor = roles[player] === 'impostor';
+
+  document.getElementById('reveal-player-name').textContent = player;
+
+  const badge = document.getElementById('reveal-badge');
+  badge.className = `role-badge ${isImpostor ? 'impostor' : 'crew'}`;
+  badge.textContent = isImpostor ? '🔪 IMPOSTOR' : '👷 TRIPULANTE';
+
+  document.getElementById('reveal-icon').textContent = isImpostor ? '😈' : '😇';
+
+  const nameEl = document.getElementById('reveal-role-name');
+  nameEl.className = `role-name ${isImpostor ? 'impostor' : 'crew'}`;
+  nameEl.textContent = isImpostor ? 'Você é o Impostor!' : 'Você é Tripulante!';
+
+  const wordArea = document.getElementById('reveal-word-area');
+  if(isImpostor) {
+    wordArea.innerHTML = `
+      <div class="word-hidden">
+        🕵️ Você <strong>não sabe</strong> a palavra!<br>
+        <span style="font-size:0.85rem;margin-top:6px;display:block;">
+          Preste atenção nas pistas dos outros e não se entregue...
+        </span>
+      </div>
+    `;
+  } else {
+    wordArea.innerHTML = `
+      <div style="color:var(--muted);font-size:0.85rem;margin-bottom:8px;">A palavra é:</div>
+      <div class="word-reveal">✨ ${word}</div>
+    `;
+  }
+}
+
+function nextPlayer() {
+  currentGame.currentIndex++;
+  if(currentGame.currentIndex >= currentGame.playerOrder.length) {
+    showGameScreen();
+  } else {
+    showCover();
+  }
+}
+
+// ====== TELA DE JOGO ======
+function showGameScreen() {
+  const { playerOrder } = currentGame;
+  const el = document.getElementById('game-players-list');
+  el.innerHTML = playerOrder.map((p, i) => `
+    <div class="game-player-item">
+      <div class="num-badge">${i+1}</div>
+      <span style="font-weight:600;">${p}</span>
+    </div>
+  `).join('');
+  showScreen('screen-playing');
+}
+
+// ====== RESULTADO ======
+function showResults() {
+  const { roles, playerOrder } = currentGame;
+  const el = document.getElementById('result-list');
+  el.innerHTML = playerOrder.map(p => {
+    const isImp = roles[p] === 'impostor';
+    return `
+      <div class="result-item ${isImp ? 'impostor-item' : 'crew-item'}">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:1.2rem;">${isImp ? '😈' : '😇'}</span>
+          <span>${p}</span>
+        </div>
+        <span style="font-size:0.85rem;font-weight:700;">${isImp ? '🔪 IMPOSTOR' : '✅ Tripulante'}</span>
+      </div>
+    `;
+  }).join('');
+  showScreen('screen-result');
+  launchConfetti();
+}
+
+function playAgain() { startGame(); }
+function goSetup() { showScreen('screen-setup'); }
+
+// ====== CONFETTI ======
+function launchConfetti() {
+  const colors = ['#7c3aed','#ec4899','#06b6d4','#f59e0b','#10b981','#ef4444'];
+  for(let i = 0; i < 60; i++) {
+    setTimeout(() => {
+      const c = document.createElement('div');
+      c.className = 'confetti-piece';
+      c.style.cssText = `
+        left:${Math.random()*100}vw; top:-10px;
+        background:${colors[Math.floor(Math.random()*colors.length)]};
+        animation-delay:${Math.random()*0.5}s;
+        width:${6+Math.random()*8}px; height:${6+Math.random()*8}px;
+      `;
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 3000);
+    }, i * 30);
+  }
+}
+
+// ====== HELPER ======
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+</script>
+</body>
+</html>
